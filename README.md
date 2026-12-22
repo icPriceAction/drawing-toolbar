@@ -20,6 +20,13 @@ Watch the complete breakdown of parameters, price action context, and chart exam
 
 ---
 
+## 🆕 What's New in v1.2.0
+
+- **Toolbar Position (1–5):** choose where the docked toolbar sits among your icPA tools in the chart toolbar (1 is leftmost). Tools with the same number keep a fixed order, and non-icPA toolbar items are never moved.
+- **Shared icPA look:** the docked grip and spacing now match the other icPA toolbar tools, and the divider before the hide/show and delete buttons is replaced by a small gap.
+
+---
+
 ## ☕ Support the Project
 
 All tools by **icPriceAction** are **100% free and open-source for personal trading use**. There are no paywalls, subscriptions, or locked features and there never will be!
@@ -44,8 +51,8 @@ If this tool saves you screen time, improves your execution, or cleans up your c
 - **Saved setups:** Save your tool list under a name and load it on any chart, or save it as your Default so every toolbar you add starts with it. Setups are stored outside the workspace, and the last list you applied is always kept as "Last used".
 - **Docked or floating:** Dock the toolbar in the chart window's toolbar (shown only while its own chart tab is selected), or float it on the chart panel, drag it anywhere inside the panel, and drag it past the edge to move it to another panel.
 - **Hide/show and delete all drawings:** Optional buttons hide, then restore, all hand-made drawings on the chart, or delete them after a confirmation. Global drawings and drawings created by indicators or strategies are never touched, delete keeps locked drawings, and hide/show only restores the drawings it hid. The hidden state is saved with the workspace.
-- **PATS & Context Aligned:** Designed for Price Action principles and disciplined futures execution: mark trend lines, channels and key levels without hunting through menus.
-- **Zero Chart Lag:** Native C# with no per-bar or per-frame work, so it adds no load to high-frequency tick charts.
+- **PATS & Context Aligned:** Designed for Price Action principles (Mack / Thomas Wade) and disciplined futures execution: mark trend lines, channels and key levels without hunting through menus.
+- **Zero Chart Lag:** Native C# with no per-bar or per-frame work, so it adds no load to high-frequency 2000-tick ES/MES charts.
 - **Clean Visuals:** Uses NinjaTrader's own theme colors and icons, so it blends into your chart and toolbar without clutter.
 - **Fully Customizable:** Configure docking, offset, layout and the optional buttons via the native NT8 settings panel.
 
@@ -97,7 +104,8 @@ Setups are stored in `Documents\NinjaTrader 8\templates\icPA\DrawingToolbar`, ou
 | Parameter | Group | Type | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | Dock in chart toolbar | 1. General | Boolean | True | Show the toolbar in the chart window's toolbar instead of floating on the chart. |
-| Toolbar offset (px) | 1. General | Integer (0–3000) | 20 | Space to the left of the docked toolbar, to push it further right in the chart window's toolbar. Shown only when docked. |
+| Toolbar offset (px) | 1. General | Integer (0–3000) | 20 | Space to the left of the docked toolbar, to push it further right in the chart window's toolbar. Added to the standard 8 px gap; doesn't affect ordering. Shown only when docked. |
+| Toolbar Position | 1. General | Dropdown (1–5) | 1 | Where this tool sits in the chart toolbar among the icPA tools: 1 is first (leftmost), 5 is last. Tools with the same number keep a fixed order. Shown only when docked. |
 | Buttons per column | 1. General | Integer (1–50) | 5 | Number of tool buttons stacked in each column of the floating toolbar. Shown only when floating. |
 | Visible only when chart is focused | 1. General | Boolean | False | Hide the floating toolbar while the chart window is not the active window. Shown only when floating. |
 | Show hide/show drawings button | 1. General | Boolean | True | Adds a button that hides, then restores, all hand-made drawings on this chart. Global drawings are not affected. |
@@ -109,6 +117,7 @@ Setups are stored in `Documents\NinjaTrader 8\templates\icPA\DrawingToolbar`, ou
 
 ## 📝 Changelog
 
+- **v1.2.0** (2026-12-22) - New Toolbar Position setting (1–5) to order the docked toolbar among icPA tools; docked grip and spacing aligned with the other icPA toolbar tools; divider replaced by a 12 px gap.
 - **v1.1.0** - Initial public release. Cleaned and optimized by icPriceAction. Adds saved tool setups (save, load, save as default, delete, automatic "Last used").
 - **v1.0.1** - Tool lists in "Configure tools..." scroll when long; the window sizes itself to its content.
 - **v1.0.0** - Drawings hidden by the toolbar are shown again when it is removed or the hide/show button is turned off; Segoe Fluent Icons with Segoe MDL2 fallback for action buttons; code cleanup.

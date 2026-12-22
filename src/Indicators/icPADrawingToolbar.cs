@@ -2,7 +2,7 @@
 // Tool Name:    icPA - Drawing Toolbar
 // Class:        icPADrawingToolbar
 // Category:     Indicator
-// Version:      1.1.0
+// Version:      1.2.0
 // Platform:     NinjaTrader 8.1+
 // Author:       Istvan Cebrian
 // Brand:        icPriceAction
@@ -19,17 +19,21 @@
 //               all hand-made drawings on the chart.
 //
 // Changelog:
+//   v1.2.0 (2026-12-22) - New: Toolbar Position setting (1-5) sets where the docked toolbar sits among the icPA tools in the chart toolbar.
+//                       - Docked toolbar is inserted by position next to the other icPA tools instead of always at the end; non-icPA items are never moved.
+//                       - Docked grip restyled to the shared icPA spec (3 x 3 px dots, 2 px apart, muted text color) with 8 px before it and 4 px after it.
+//                       - Docked mode: the divider before the hide/show and delete buttons is replaced by a 12 px gap.
 //   v1.1.0 - Initial public release. Cleaned and optimized by icPriceAction.
-//          - New: saved tool setups in "Configure tools..." (load, save under a name, save as default, delete),
-//            stored outside the workspace in Documents\NinjaTrader 8\templates\icPA\DrawingToolbar.
-//          - New: toolbars added to a chart start with the setup saved as Default; pressing OK also keeps a "Last used" setup.
-//          - Toolbar settings are now copied after NinjaTrader's own copy, so they always win when indicators are reloaded.
-//          - Renamed to icPADrawingToolbar (icPA folder); settings grouped under "1. General".
-//          - Fix: a saved hidden state is no longer re-applied while the hide/show button is turned off.
-//          - Fix: all UI cleanup on removal now runs on the UI thread (no race with drag/resize handlers); mouse capture released.
-//          - Errors from toolbar buttons are logged to the Output window instead of escaping to the UI thread.
-//          - Drawing tool catalog is scanned once per instance instead of on every refresh.
-//          - Replaced C# 8/9-only syntax with equivalent older syntax for wider compiler compatibility.
+//                       - New: saved tool setups in "Configure tools..." (load, save under a name, save as default, delete),
+//                         stored outside the workspace in Documents\NinjaTrader 8\templates\icPA\DrawingToolbar.
+//                       - New: toolbars added to a chart start with the setup saved as Default; pressing OK also keeps a "Last used" setup.
+//                       - Toolbar settings are now copied after NinjaTrader's own copy, so they always win when indicators are reloaded.
+//                       - Renamed to icPADrawingToolbar (icPA folder); settings grouped under "1. General".
+//                       - Fix: a saved hidden state is no longer re-applied while the hide/show button is turned off.
+//                       - Fix: all UI cleanup on removal now runs on the UI thread (no race with drag/resize handlers); mouse capture released.
+//                       - Errors from toolbar buttons are logged to the Output window instead of escaping to the UI thread.
+//                       - Drawing tool catalog is scanned once per instance instead of on every refresh.
+//                       - Replaced C# 8/9-only syntax with equivalent older syntax for wider compiler compatibility.
 //   v1.0.1 - Tool lists in "Configure tools..." scroll when long; the window sizes itself to its content.
 //   v1.0.0 - Drawings hidden by the toolbar are shown again when it is removed or the hide/show button is turned off; Segoe Fluent Icons with Segoe MDL2 fallback for action buttons; code cleanup.
 //   v0.3.1 - Delete confirmation states that deleting cannot be undone.
@@ -76,11 +80,19 @@ namespace NinjaTrader.NinjaScript.Indicators.icPA
 	[CategoryOrder(typeof(Custom.Resource), "NinjaScriptIndicatorVisualGroup", 4)]
 	public class icPADrawingToolbar : Indicator
 	{
-		public const string Version = "1.1.0";
+		public const string Version = "1.2.0";
 
 		private const char		ToolListSeparator	= ';';
 		private const char		HiddenTagSeparator	= '\n';
 		private const double	DefaultFloatingTop	= 25;
+
+		// Shared icPA chart-toolbar layout. Every icPA toolbar tool uses the same tag format and spacing, so they line up in one row.
+		private const string	ToolbarTagPrefix	= "icPA.Toolbar|";
+		private const string	ToolbarClassName	= "icPADrawingToolbar";
+		private const double	DockedGapBeforeGrip	= 8;
+		private const double	DockedGapAfterGrip	= 4;
+		private const double	DockedItemGap		= 12;
+		private const double	DockedButtonSpacing	= 2;
 
 		// Icon font for the action buttons; Segoe Fluent Icons (Windows 11) and Segoe MDL2 Assets (Windows 10) share these code points.
 		private const string	ActionIconFont		= "Segoe Fluent Icons, Segoe MDL2 Assets";
@@ -114,8 +126,8 @@ namespace NinjaTrader.NinjaScript.Indicators.icPA
 			{
 				Name						= "icPA - Drawing Toolbar";
 				Description					= "Drawing tool toolbar that floats on the chart or docks in the chart window's toolbar. Right-click the grip to choose and order the drawing tools. Optional buttons hide/show or delete all hand-made drawings on the chart (global, locked and script-drawn drawings are never touched)."
-											+ "\r\nDeveloped by Istvan Cebrian | https://icpriceaction.com"
-											+ "\rSupport this free tool: https://buymeacoffee.com/icpriceaction";
+											+ "\r\n\nDeveloped by Istvan Cebrian | https://icpriceaction.com\n"
+											+ "Support this free tool: https://buymeacoffee.com/icpriceaction";
 				IsOverlay					= true;
 				IsChartOnly					= true;
 				DisplayInDataBox			= false;
@@ -128,6 +140,7 @@ namespace NinjaTrader.NinjaScript.Indicators.icPA
 
 				DockInToolbar			= true;
 				ToolbarOffset			= 20;
+				ToolbarPosition			= 1;
 				NumberOfRows			= 5;
 				IsVisibleOnlyFocused	= false;
 				ShowHideToggleButton	= true;
@@ -257,25 +270,96 @@ namespace NinjaTrader.NinjaScript.Indicators.icPA
 			if (chartWindow == null)
 				return;
 
-			toolsSlot = new Border { VerticalAlignment = VerticalAlignment.Center };
+			toolsSlot = new Border { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(DockedGapAfterGrip, 0, 0, 0) };
 
+			// 8 px before the grip, plus the user's Toolbar offset. The offset only moves the toolbar; it never affects the ordering.
 			StackPanel root = new StackPanel
 			{
 				Orientation			= Orientation.Horizontal,
 				VerticalAlignment	= VerticalAlignment.Center,
-				Margin				= new Thickness(ToolbarOffset, 0, 0, 0)
+				Margin				= new Thickness(DockedGapBeforeGrip + Math.Max(0, ToolbarOffset), 0, 0, 0),
+				Tag					= ToolbarTagPrefix + ClampPosition(ToolbarPosition) + "|" + ToolbarClassName
 			};
 			root.Children.Add(CreateGrip(false));
 			root.Children.Add(toolsSlot);
 			dockedRoot = root;
 
 			RefreshTools();
-			chartWindow.MainMenu.Add(root);
+			InsertDockedRoot(root);
 
 			// All tabs in a chart window share one toolbar, so the toolbar is only shown while its own tab is selected.
 			if (chartWindow.MainTabControl != null)
 				chartWindow.MainTabControl.SelectionChanged += OnTabSelectionChanged;
 			UpdateDockedVisibility();
+		}
+
+		private static int ClampPosition(int position)
+		{
+			return Math.Min(5, Math.Max(1, position));
+		}
+
+		// Reads an icPA toolbar tag ("icPA.Toolbar|<position>|<class name>"). Anything else is not an icPA toolbar group.
+		private static bool TryParseToolbarTag(object item, out int position, out string className)
+		{
+			position	= 0;
+			className	= null;
+
+			object tag = null;
+			FrameworkElement element = item as FrameworkElement;
+			if (element != null)
+				tag = element.Tag;
+			else
+			{
+				FrameworkContentElement content = item as FrameworkContentElement;
+				if (content != null)
+					tag = content.Tag;
+			}
+
+			string text = tag as string;
+			if (text == null || !text.StartsWith(ToolbarTagPrefix, StringComparison.Ordinal))
+				return false;
+
+			string[] parts = text.Split('|');
+			if (parts.Length < 3 || !int.TryParse(parts[1], out position))
+				return false;
+
+			className = parts[2];
+			return true;
+		}
+
+		// Inserts the toolbar among the other icPA toolbar groups by position, then by class name (ordinal).
+		// Items that aren't icPA groups are never moved, and nothing is relocated after insertion.
+		private void InsertDockedRoot(FrameworkElement root)
+		{
+			System.Collections.IList items = chartWindow.MainMenu as System.Collections.IList;
+			if (items == null)
+			{
+				chartWindow.MainMenu.Add(root);
+				return;
+			}
+
+			int position	= ClampPosition(ToolbarPosition);
+			int insertAt	= -1;
+			int lastIcpa	= -1;
+
+			for (int i = 0; i < items.Count; i++)
+			{
+				int		otherPosition;
+				string	otherClass;
+				if (!TryParseToolbarTag(items[i], out otherPosition, out otherClass))
+					continue;
+
+				lastIcpa = i;
+				if (insertAt < 0 && (otherPosition > position || (otherPosition == position && string.CompareOrdinal(otherClass, ToolbarClassName) > 0)))
+					insertAt = i;
+			}
+
+			if (insertAt >= 0)
+				items.Insert(insertAt, root);
+			else if (lastIcpa >= 0)
+				items.Insert(lastIcpa + 1, root);
+			else
+				items.Add(root);
 		}
 
 		private void OnTabSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -412,11 +496,16 @@ namespace NinjaTrader.NinjaScript.Indicators.icPA
 
 		private Border CreateGrip(bool floating)
 		{
-			Brush dotBrush = Res<Brush>("BorderThinBrush", Brushes.Gray);
+			// Docked: the shared icPA grip (3 x 3 px dots, 2 px apart, muted text color). Floating: unchanged.
+			Brush borderBrush	= Res<Brush>("BorderThinBrush", Brushes.Gray);
+			Brush dotBrush		= floating ? borderBrush : Res<Brush>("FontLabelBrush", Brushes.Gray);
 
 			StackPanel dots = new StackPanel { Orientation = Orientation.Vertical, VerticalAlignment = VerticalAlignment.Center };
 			for (int i = 0; i < 3; i++)
-				dots.Children.Add(new System.Windows.Shapes.Ellipse { Width = 3, Height = 3, Margin = new Thickness(0, 1.5, 0, 1.5), Fill = dotBrush });
+			{
+				Thickness dotMargin = floating ? new Thickness(0, 1.5, 0, 1.5) : new Thickness(0, i == 0 ? 0 : 2, 0, 0);
+				dots.Children.Add(new System.Windows.Shapes.Ellipse { Width = 3, Height = 3, Margin = dotMargin, Fill = dotBrush });
+			}
 
 			Border grip = new Border
 			{
@@ -429,7 +518,7 @@ namespace NinjaTrader.NinjaScript.Indicators.icPA
 
 			if (floating)
 			{
-				grip.BorderBrush		= dotBrush;
+				grip.BorderBrush		= borderBrush;
 				grip.BorderThickness	= new Thickness(0, 1, 1, 1);
 			}
 
@@ -505,7 +594,13 @@ namespace NinjaTrader.NinjaScript.Indicators.icPA
 				StackPanel combined = new StackPanel { Orientation = Orientation.Horizontal };
 				combined.Children.Add(toolArea);
 				if (tools.Count > 0)
-					combined.Children.Add(CreateSeparator(DockInToolbar));
+				{
+					// Docked: the grip is the only separator, so a 12 px gap replaces the divider line. Floating keeps its divider.
+					if (DockInToolbar)
+						((FrameworkElement)actions).Margin = new Thickness(DockedItemGap, 0, 0, 0);
+					else
+						combined.Children.Add(CreateSeparator(false));
+				}
 				combined.Children.Add(actions);
 				toolsSlot.Child = combined;
 			}
@@ -522,7 +617,19 @@ namespace NinjaTrader.NinjaScript.Indicators.icPA
 			StackPanel strip = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 			foreach (ToolInfo tool in tools)
 				strip.Children.Add(CreateToolButton(tool, true));
+			SpaceDockedItems(strip);
 			return strip;
+		}
+
+		// The first docked item starts right at the slot edge (4 px after the grip); the rest keep a 2 px gap between them.
+		private static void SpaceDockedItems(Panel panel)
+		{
+			for (int i = 0; i < panel.Children.Count; i++)
+			{
+				FrameworkElement child = panel.Children[i] as FrameworkElement;
+				if (child != null)
+					child.Margin = new Thickness(i == 0 ? 0 : DockedButtonSpacing, 0, 0, 0);
+			}
 		}
 
 		// Fills column by column, with NumberOfRows buttons per column.
@@ -618,6 +725,9 @@ namespace NinjaTrader.NinjaScript.Indicators.icPA
 				delete.ToolTip = "Delete all drawings on this chart";
 				panel.Children.Add(delete);
 			}
+
+			if (docked)
+				SpaceDockedItems(panel);
 
 			return panel;
 		}
@@ -1384,17 +1494,23 @@ namespace NinjaTrader.NinjaScript.Indicators.icPA
 		[Display(Name = "Toolbar offset (px)", Description = "Space to the left of the docked toolbar, to push it further right in the chart window's toolbar.", GroupName = "1. General", Order = 1)]
 		public int ToolbarOffset { get; set; }
 
+		// Referenced by full name (like the class converter) so the property grid resolves it after each recompile.
+		[TypeConverter("NinjaTrader.NinjaScript.Indicators.icPA.icPADrawingToolbarPositionConverter")]
+		[Range(1, 5)]
+		[Display(Name = "Toolbar Position", Description = "Where this tool sits in the chart toolbar among the icPA tools: 1 is first (leftmost), 5 is last. Tools with the same number keep a fixed order.", GroupName = "1. General", Order = 2)]
+		public int ToolbarPosition { get; set; }
+
 		[Range(1, 50)]
-		[Display(Name = "Buttons per column", Description = "Number of tool buttons stacked in each column of the floating toolbar.", GroupName = "1. General", Order = 2)]
+		[Display(Name = "Buttons per column", Description = "Number of tool buttons stacked in each column of the floating toolbar.", GroupName = "1. General", Order = 3)]
 		public int NumberOfRows { get; set; }
 
-		[Display(Name = "Visible only when chart is focused", Description = "Hide the floating toolbar while the chart window is not the active window.", GroupName = "1. General", Order = 3)]
+		[Display(Name = "Visible only when chart is focused", Description = "Hide the floating toolbar while the chart window is not the active window.", GroupName = "1. General", Order = 4)]
 		public bool IsVisibleOnlyFocused { get; set; }
 
-		[Display(Name = "Show hide/show drawings button", Description = "Adds a button that hides, then restores, all hand-made drawings on this chart. Global drawings are not affected.", GroupName = "1. General", Order = 4)]
+		[Display(Name = "Show hide/show drawings button", Description = "Adds a button that hides, then restores, all hand-made drawings on this chart. Global drawings are not affected.", GroupName = "1. General", Order = 5)]
 		public bool ShowHideToggleButton { get; set; }
 
-		[Display(Name = "Show delete all drawings button", Description = "Adds a button that deletes all hand-made drawings on this chart after confirmation. Global and locked drawings are kept.", GroupName = "1. General", Order = 5)]
+		[Display(Name = "Show delete all drawings button", Description = "Adds a button that deletes all hand-made drawings on this chart after confirmation. Global and locked drawings are kept.", GroupName = "1. General", Order = 6)]
 		public bool ShowDeleteAllButton { get; set; }
 
 		// Saved hidden state, so a reloaded workspace hides the same drawings and the button shows the right icon.
@@ -1450,13 +1566,34 @@ namespace NinjaTrader.NinjaScript.Indicators.icPA
 					continue;
 				if (docked && (pd.Name == nameof(icPADrawingToolbar.NumberOfRows) || pd.Name == nameof(icPADrawingToolbar.IsVisibleOnlyFocused)))
 					continue;
-				if (!docked && pd.Name == nameof(icPADrawingToolbar.ToolbarOffset))
+				if (!docked && (pd.Name == nameof(icPADrawingToolbar.ToolbarOffset) || pd.Name == nameof(icPADrawingToolbar.ToolbarPosition)))
 					continue;
 
 				result.Add(pd);
 			}
 
 			return result;
+		}
+	}
+
+	// Dropdown for Toolbar Position: 1 to 5 only. Named for this indicator, because all NinjaScript files compile into one assembly.
+	public class icPADrawingToolbarPositionConverter : Int32Converter
+	{
+		private static readonly StandardValuesCollection Positions = new StandardValuesCollection(new[] { 1, 2, 3, 4, 5 });
+
+		public override bool GetStandardValuesSupported(ITypeDescriptorContext context)
+		{
+			return true;
+		}
+
+		public override bool GetStandardValuesExclusive(ITypeDescriptorContext context)
+		{
+			return true;
+		}
+
+		public override StandardValuesCollection GetStandardValues(ITypeDescriptorContext context)
+		{
+			return Positions;
 		}
 	}
 }
